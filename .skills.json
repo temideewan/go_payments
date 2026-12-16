@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "web-animation-skills-svg-animation": {
+      "version": "0.1.0",
+      "installedAt": "2026-12-15T20:35:43.478Z",
+      "platform": "claude-code"
+    }
+  }
+}
