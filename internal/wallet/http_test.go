@@ -41,7 +41,12 @@ func decode[T any](t *testing.T, rr *httptest.ResponseRecorder) T {
 // The parts of our responses the tests look at.
 type (
 	walletJSON struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		OwnerID  string `json:"owner_id"`
+		Currency string `json:"currency"`
+	}
+	walletsJSON struct {
+		Wallets []walletJSON `json:"wallets"`
 	}
 	balanceJSON struct {
 		Balance wallet.Money `json:"balance"`
@@ -190,6 +195,76 @@ func TestEntriesRejectBadQueries(t *testing.T) {
 
 			if rr.Code != http.StatusUnprocessableEntity {
 				t.Errorf("status = %d, want 422 %s", rr.Code, rr.Body)
+			}
+		})
+	}
+}
+
+func TestListOwnerWallets(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	owner := uuid.NewString()
+
+	// Oldest first, so the wallets come back in the order they're opened.
+	var want []walletJSON
+	for _, currency := range []string{"USD", "EUR", "JPY"} {
+		rr := call(api, "POST", "/v1/wallets", walletBody(owner, currency))
+		if rr.Code != http.StatusCreated {
+			t.Fatalf("create %s wallet: status %d: %s", currency, rr.Code, rr.Body)
+		}
+		id := decode[walletJSON](t, rr).ID
+		want = append(want, walletJSON{ID: id, OwnerID: owner, Currency: currency})
+	}
+	// Someone else's wallet, which must never show up in the owner's list.
+	createWallet(t, api, "USD")
+
+	rr := call(api, "GET", "/v1/wallets?owner_id="+owner, "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rr.Code, rr.Body)
+	}
+	if got := decode[walletsJSON](t, rr).Wallets; !slices.Equal(got, want) {
+		t.Errorf("wallets = %+v, want %+v", got, want)
+	}
+}
+
+func TestListOwnerWalletsEmpty(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+
+	rr := call(api, "GET", "/v1/wallets?owner_id="+uuid.NewString(), "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rr.Code, rr.Body)
+	}
+	// Compare the raw body: null would decode to an empty list too, but
+	// clients should always get an array.
+	if got := strings.TrimSpace(rr.Body.String()); got != `{"wallets":[]}` {
+		t.Errorf(`body = %s, want {"wallets":[]}`, got)
+	}
+}
+
+func TestListOwnerWalletsRejectsBadQueries(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+
+	tests := []struct {
+		name  string
+		query string
+	}{
+		{"missing owner", ""},
+		{"empty owner", "?owner_id="},
+		{"owner not a UUID", "?owner_id=alice"},
+		{"nil UUID", "?owner_id=" + uuid.Nil.String()},
+		{"wrong parameter name", "?owner=" + uuid.NewString()},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := call(api, "GET", "/v1/wallets"+tt.query, "")
+			if rr.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("status = %d, want 422: %s", rr.Code, rr.Body)
+			}
+			if got := decode[errorsJSON](t, rr).Error.Code; got != "invalid_input" {
+				t.Errorf("code = %q, want %q", got, "invalid_input")
 			}
 		})
 	}

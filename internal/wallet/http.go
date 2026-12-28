@@ -39,6 +39,9 @@ type (
 		Entries    []entryResponse `json:"entries"`
 		NextCursor string          `json:"next_cursor,omitempty"`
 	}
+	walletOwnerResponse struct {
+		Wallets []walletResponse `json:"wallets"`
+	}
 )
 
 func toWallet(a Account) walletResponse {
@@ -177,13 +180,15 @@ func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) error {
 
 func (h *Handler) listOwnerWallets(w http.ResponseWriter, r *http.Request) error {
 	ownerID := r.URL.Query().Get("owner_id")
-	wallets, err := h.svc.OwnerWallet(r.Context(), ownerID)
+	wallets, err := h.svc.OwnerWallets(r.Context(), ownerID)
 	if err != nil {
 		return err
 	}
-	var resp = make([]walletResponse, len(wallets))
-	for i, w := range wallets {
-		resp[i] = toWallet(w)
+	var resp = walletOwnerResponse{
+		Wallets: make([]walletResponse, len(wallets)),
+	}
+	for i, acc := range wallets {
+		resp.Wallets[i] = toWallet(acc)
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, resp)
 	return nil

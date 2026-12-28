@@ -125,3 +125,12 @@ func isUniqueViolation(err error) bool {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
 	return ok && pgErr.Code == "23505" // unique_violation
 }
+
+// AccountsByOwner returns an owner's accounts, oldest first.
+func (s *Store) AccountsByOwner(ctx context.Context, OwnerID uuid.UUID) ([]Account, error) {
+	accs, err := s.q.ListAccountsByOwner(ctx, OwnerID)
+	if err != nil {
+		return nil, fmt.Errorf("list accounts for owner %s: %w", OwnerID, err)
+	}
+	return accs, nil
+}

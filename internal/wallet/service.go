@@ -206,7 +206,8 @@ func decodeCursor(cursor string) (int64, error) {
 	return strconv.ParseInt(string(b), 10, 64)
 }
 
-func (s *Service) OwnerWallet(ctx context.Context, ownerID string) ([]Account, error) {
+// Lists the wallets that a specific owner has
+func (s *Service) OwnerWallets(ctx context.Context, ownerID string) ([]Account, error) {
 	var v apperr.ValidationError
 	owner, err := uuid.Parse(ownerID)
 	if err != nil || owner == uuid.Nil {
@@ -215,7 +216,7 @@ func (s *Service) OwnerWallet(ctx context.Context, ownerID string) ([]Account, e
 	if err := v.Err(); err != nil {
 		return nil, err
 	}
-	accounts, err := s.store.q.ListAccountsByOwner(ctx, owner)
+	accounts, err := s.store.AccountsByOwner(ctx, owner)
 
 	if err != nil {
 		return nil, err
