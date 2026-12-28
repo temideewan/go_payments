@@ -205,3 +205,21 @@ func decodeCursor(cursor string) (int64, error) {
 	}
 	return strconv.ParseInt(string(b), 10, 64)
 }
+
+func (s *Service) OwnerWallet(ctx context.Context, ownerID string) ([]Account, error) {
+	var v apperr.ValidationError
+	owner, err := uuid.Parse(ownerID)
+	if err != nil || owner == uuid.Nil {
+		v.Add("owner_id", "must be a UUID")
+	}
+	if err.Error() != "" {
+		return nil, err
+	}
+	accounts, err := s.store.q.ListAccountsByOwner(ctx, owner)
+
+	if err != nil {
+		return nil, err
+	}
+	return accounts, nil
+
+}

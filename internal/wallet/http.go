@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -59,6 +60,7 @@ func NewHandler(svc *Service) *Handler {
 // Register adds the Wallet API's routes to mux.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /v1/wallets", httpx.HandlerFunc(h.createWallet))
+	mux.Handle("GET /v1/wallets", httpx.HandlerFunc(h.listOwnerWallets))
 	mux.Handle("GET /v1/wallets/{id}", httpx.HandlerFunc(h.getWallet))
 	mux.Handle("GET /v1/wallets/{id}/balance", httpx.HandlerFunc(h.getBalance))
 	mux.Handle("POST /v1/wallets/{id}/deposits", httpx.HandlerFunc(h.deposit))
@@ -169,6 +171,23 @@ func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) error {
 			Amount:        Money{Amount: e.Amount, Currency: e.Currency},
 			CreatedAt:     e.CreatedAt,
 		}
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, resp)
+	return nil
+}
+
+func (h *Handler) listOwnerWallets(w http.ResponseWriter, r *http.Request) error {
+	ownerID := r.URL.Query().Get("owner")
+	if ownerID == "" {
+		return fmt.Errorf("owner id is required")
+	}
+	wallets, err := h.svc.OwnerWallet(r.Context(), ownerID)
+	if err != nil {
+		return err
+	}
+	var resp = make([]walletResponse, len(wallets))
+	for i, w := range wallets {
+		resp[i] = toWallet(w)
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, resp)
 	return nil
