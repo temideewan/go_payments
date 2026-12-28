@@ -1,7 +1,6 @@
 package wallet
 
 import (
-	"fmt"
 	"net/http"
 	"time"
 
@@ -177,10 +176,7 @@ func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) listOwnerWallets(w http.ResponseWriter, r *http.Request) error {
-	ownerID := r.URL.Query().Get("owner")
-	if ownerID == "" {
-		return fmt.Errorf("owner id is required")
-	}
+	ownerID := r.URL.Query().Get("owner_id")
 	wallets, err := h.svc.OwnerWallet(r.Context(), ownerID)
 	if err != nil {
 		return err

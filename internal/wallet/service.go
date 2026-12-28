@@ -212,7 +212,7 @@ func (s *Service) OwnerWallet(ctx context.Context, ownerID string) ([]Account, e
 	if err != nil || owner == uuid.Nil {
 		v.Add("owner_id", "must be a UUID")
 	}
-	if err.Error() != "" {
+	if err := v.Err(); err != nil {
 		return nil, err
 	}
 	accounts, err := s.store.q.ListAccountsByOwner(ctx, owner)
